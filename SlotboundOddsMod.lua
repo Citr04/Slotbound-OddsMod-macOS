@@ -32,6 +32,12 @@ end
 
 -- 语言检测：跟随游戏当前语言（中文显示中文，其它语言显示英文）
 local function detect_game_lang()
+  local cur = rawget(_G, "currentGameLang")
+  if type(cur) == "string" and cur ~= "" then return cur end
+  local ms = rawget(_G, "menuSettings")
+  if type(ms) == "table" and type(ms.language) == "string" and ms.language ~= "" then
+    return ms.language
+  end
   local s = rawget(_G, "settings")
   if type(s) == "table" and type(s.language) == "string" and s.language ~= "" then
     return s.language
@@ -42,7 +48,7 @@ local function detect_game_lang()
         local ok, v = pcall(mod.getLanguage)
         if ok and type(v) == "string" and v ~= "" then return v end
       end
-      for _, k in ipairs({ "language", "current", "currentLanguage", "lang" }) do
+      for _, k in ipairs({ "current", "language", "currentLanguage", "lang" }) do
         if type(mod[k]) == "string" and mod[k] ~= "" then return mod[k] end
       end
     end
