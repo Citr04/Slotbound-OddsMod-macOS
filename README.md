@@ -14,7 +14,7 @@
 ### 快速使用
 
 1. **完全退出**《转运军团》。
-2. 下载本仓库后，双击 `安装或管理Mod.command`，输入 **`1`** 回车完成安装（会自动备份原版并重签名）。
+2. 下载本仓库后，双击 `SlotboundMod_Install.command`，输入 **`1`** 回车完成安装（会自动备份原版并重签名）。
 3. 从 Steam 正常启动游戏，点击右上角 **「概率设置」**（或按 `F8` / `F7`）调整概率并保存。
 
 - **恢复原版**：关闭游戏后重新运行脚本选 **`4`**，或在 Steam 右键游戏 → 属性 → 已安装文件 → **验证游戏文件的完整性**。
@@ -43,7 +43,7 @@ python3 slotbound_odds_patcher_mac.py --restore  # 恢复原版
 
 | 文件 | 说明 |
 | --- | --- |
-| `安装或管理Mod.command` | 双击启动的交互式终端菜单 |
+| `SlotboundMod_Install.command` | 双击启动的交互式终端菜单 |
 | `slotbound_odds_patcher_mac.py` | macOS 原生版打包、安装、校验与恢复脚本 |
 | `SlotboundOddsMod.lua` | 鼠标面板版 Mod 本体（含 macOS 适配与指针图层修复） |
 | `SlotboundOddsMod.ini` | 默认配置（首次安装沿用原版概率） |
@@ -68,7 +68,7 @@ Community **macOS native** adaptation for the Steam macOS version of **Slotbound
 ### Quick Start
 
 1. **Quit** Slotbound completely.
-2. Download this repository, double-click `安装或管理Mod.command`, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`).
+2. Download this repository, double-click `SlotboundMod_Install.command`, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`).
 3. Launch Slotbound from Steam as usual, then click the top-right **Odds Settings** button (or press `F8` / `F7`) to adjust odds and save.
 
 - **Restore original**: Quit the game and run the script with option **`4`**, or in Steam right-click Slotbound → Properties → Installed Files → **Verify integrity of game files**.
@@ -98,7 +98,7 @@ python3 slotbound_odds_patcher_mac.py --restore  # Restore original files
 
 | File | Purpose |
 | --- | --- |
-| `安装或管理Mod.command` | Double-clickable macOS Terminal menu |
+| `SlotboundMod_Install.command` | Double-clickable macOS Terminal menu |
 | `slotbound_odds_patcher_mac.py` | macOS native unpacker, patcher, verifier, and restore CLI |
 | `SlotboundOddsMod.lua` | Mouse-panel mod script with macOS & cursor-layering fixes |
 | `SlotboundOddsMod.ini` | Default config (vanilla odds by default) |
