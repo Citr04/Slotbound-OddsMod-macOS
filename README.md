@@ -14,7 +14,7 @@
 ### 快速使用
 
 1. **完全退出**《转运军团》。
-2. 下载本仓库后，按你的电脑环境任选一个入口双击，输入 **`1`** 回车完成安装（会自动备份原版并重签名）：
+2. 从 [Releases](https://github.com/Citr04/Slotbound-OddsMod-macOS/releases) 下载最新版压缩包并**完整解压**，按你的电脑环境任选一个入口双击，输入 **`1`** 回车完成安装（会自动备份原版并重签名）：
    - **无 Python 环境的普通用户（Apple Silicon Mac 推荐）**：双击 **`SlotboundMod_Install_Standalone`**（免 Python 独立执行包；首次运行若提示“无法验证开发者”，请到「系统设置 → 隐私与安全性」点击 **仍要打开** 放行一次）。
    - **已安装 Python 环境的用户（或 Intel Mac）**：双击 **`SlotboundMod_Install.command`**。
 3. 从 Steam 正常启动游戏，点击右上角 **「概率设置」**（或按 `F8` / `F7`）调整概率并保存。
@@ -71,7 +71,7 @@ Community **macOS native** adaptation for the Steam macOS version of **Slotbound
 ### Quick Start
 
 1. **Quit** Slotbound completely.
-2. Download this repository, double-click the launcher matching your setup, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`):
+2. Download and unzip the latest package from [Releases](https://github.com/Citr04/Slotbound-OddsMod-macOS/releases), double-click the launcher matching your setup, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`):
    - **No Python installed (recommended for Apple Silicon Mac)**: Double-click **`SlotboundMod_Install_Standalone`** (standalone binary, no Python needed; if macOS Gatekeeper warns about an unverified developer on first launch, allow it once in **System Settings → Privacy & Security → Open Anyway**).
    - **Python already installed (or Intel Mac)**: Double-click **`SlotboundMod_Install.command`**.
 3. Launch Slotbound from Steam as usual, then click the top-right **Odds Settings** button (or press `F8` / `F7`) to adjust odds and save.
