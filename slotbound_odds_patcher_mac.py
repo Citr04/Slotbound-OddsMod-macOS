@@ -34,6 +34,27 @@ BACKUP_DIRNAME = ".SlotboundOddsMod-backup"
 CPU_TYPE_X86_64 = 0x01000007
 CPU_TYPE_ARM64 = 0x0100000C
 
+_LANG_OVERRIDE = None
+
+
+def _is_zh() -> bool:
+    if _LANG_OVERRIDE is not None:
+        return _LANG_OVERRIDE == "zh"
+    env = (os.environ.get("SLOTBOUND_LANG") or os.environ.get("LC_ALL") or os.environ.get("LANG") or "").strip().lower()
+    if not env:
+        try:
+            r = subprocess.run(["defaults", "read", "-g", "AppleLocale"], capture_output=True, text=True, timeout=2)
+            env = (r.stdout or "").strip().lower()
+        except Exception:
+            env = ""
+    if not env:
+        return False
+    return env.startswith("zh")
+
+
+def tr(zh: str, en: str) -> str:
+    return zh if _is_zh() else en
+
 
 class PatchError(Exception):
     """面向用户的可读错误信息。"""
@@ -535,9 +556,14 @@ def resolve_paths(target: str | None):
         target = find_default_game_dir()
         if not target:
             raise PatchError(
-                "未自动找到 macOS 版 Slotbound.app。\n"
-                "请手动传入游戏目录，例如：\n"
-                '  python3 slotbound_odds_patcher_mac.py "$HOME/Library/Application Support/Steam/steamapps/common/Slotbound"'
+                tr(
+                    "未自动找到 macOS 版 Slotbound.app。\n"
+                    "请手动传入游戏目录，例如：\n"
+                    '  python3 slotbound_odds_patcher_mac.py "$HOME/Library/Application Support/Steam/steamapps/common/Slotbound"',
+                    "Could not auto-detect macOS Slotbound.app.\n"
+                    "Please pass the game directory manually, e.g.:\n"
+                    '  python3 slotbound_odds_patcher_mac.py "$HOME/Library/Application Support/Steam/steamapps/common/Slotbound"',
+                )
             )
 
     p = os.path.abspath(os.path.expanduser(target))
@@ -552,7 +578,10 @@ def resolve_paths(target: str | None):
     pak_path = os.path.join(app_path, "Contents", "Resources", "Slotbound.sbpak")
     if not os.path.isfile(bin_path) or not os.path.isfile(pak_path):
         raise PatchError(
-            "目录中未找到 macOS 版 Slotbound.app（需要 Contents/MacOS/Slotbound 与 Contents/Resources/Slotbound.sbpak）：\n  %s"
+            tr(
+                "目录中未找到 macOS 版 Slotbound.app（需要 Contents/MacOS/Slotbound 与 Contents/Resources/Slotbound.sbpak）：\n  %s",
+                "macOS Slotbound.app not found (requires Contents/MacOS/Slotbound and Contents/Resources/Slotbound.sbpak):\n  %s",
+            )
             % app_path
         )
 
@@ -593,6 +622,16 @@ KIND_CN = {
     "modded": "已安装 Mod",
     "invalid": "无法解密（不匹配或已损坏）",
 }
+KIND_EN = {
+    "missing": "missing",
+    "original": "original (matches Mach-O)",
+    "modded": "mod installed",
+    "invalid": "unreadable (version mismatch or corrupted)",
+}
+
+
+def kind_label(kind: str) -> str:
+    return KIND_CN[kind] if _is_zh() else KIND_EN[kind]
 
 
 class BundlePair:
@@ -647,21 +686,27 @@ def _resign_app(app_path: str, log=print):
         text=True,
     )
     if res.returncode != 0:
-        raise PatchError("顶层 ad-hoc 重签名失败：%s" % (res.stderr or res.stdout).strip())
+        raise PatchError(tr("顶层 ad-hoc 重签名失败：%s", "Top-level ad-hoc re-signing failed: %s") % (res.stderr or res.stdout).strip())
     chk = subprocess.run(
         ["codesign", "--verify", app_path],
         capture_output=True,
         text=True,
     )
     if chk.returncode != 0:
-        raise PatchError("代码签名验证失败：%s" % (chk.stderr or chk.stdout).strip())
-    log("顶层 ad-hoc 重签名与校验：通过（未触动 Frameworks）")
+        raise PatchError(tr("代码签名验证失败：%s", "Code signature verification failed: %s") % (chk.stderr or chk.stdout).strip())
+    log(tr("顶层 ad-hoc 重签名与校验：通过（未触动 Frameworks）", "Top-level ad-hoc re-sign & verify: OK (Frameworks untouched)"))
 
 
 def build_patched_macos(src: BundlePair, mod_src: bytes, log=print):
     if MARKER not in mod_src:
-        raise PatchError("Mod 源码文件不对（SlotboundOddsMod.lua）")
-    log("解密并校验 %d 个包内文件：通过（加密后端：%s）" % (len(src.files), _AESGCM_BACKEND_NAME))
+        raise PatchError(tr("Mod 源码文件不对（SlotboundOddsMod.lua）", "Invalid mod source file (SlotboundOddsMod.lua)"))
+    log(
+        tr(
+            "解密并校验 %d 个包内文件：通过（加密后端：%s）",
+            "Decrypted & verified %d files: OK (crypto backend: %s)",
+        )
+        % (len(src.files), _AESGCM_BACKEND_NAME)
+    )
     new_files, pinfo = patch_files(src.files, mod_src)
     new_macho, new_pak = repack_macos(src.macho, new_files)
 
@@ -683,9 +728,12 @@ def build_patched_macos(src: BundlePair, mod_src: bytes, log=print):
         pt = cd[name.decode()]
         assert hashlib.sha256(pt).hexdigest().encode() == h and int(sz) == len(pt), name
 
-    log("改动的文件：" + ", ".join(pinfo["changed"]))
+    log(tr("改动的文件：", "Modified files: ") + ", ".join(pinfo["changed"]))
     log(
-        "新包回读校验：通过（Mach-O pinned_idx_hash=%s…，索引/GCM/逐文件 SHA256/完整性清单 %d 项）"
+        tr(
+            "新包回读校验：通过（Mach-O pinned_idx_hash=%s…，索引/GCM/逐文件 SHA256/完整性清单 %d 项）",
+            "Round-trip verification: OK (Mach-O pinned_idx_hash=%s..., index/GCM/SHA-256/%d manifest entries)",
+        )
         % (info2["pinned_idx_hash"].hex()[:12], len(man.split(b"\n")) - 2)
     )
     return new_macho, new_pak
@@ -695,24 +743,27 @@ def cmd_status(target=None, log=print):
     paths = resolve_paths(target)
     cur = BundlePair(paths["bin_path"], paths["pak_path"])
     bak = BundlePair(paths["bak_bin"], paths["bak_pak"])
-    log("游戏目录：" + paths["game_dir"])
-    log("加密后端：" + (_AESGCM_BACKEND_NAME or "未初始化"))
-    log("当前 Slotbound.app：" + KIND_CN[cur.kind] + (("  " + cur.err) if cur.err else ""))
-    log("原版备份（%s）：%s" % (BACKUP_DIRNAME, KIND_CN[bak.kind]))
+    log(tr("游戏目录：", "Game directory: ") + paths["game_dir"])
+    log(tr("加密后端：", "Crypto backend: ") + (_AESGCM_BACKEND_NAME or tr("未初始化", "uninitialized")))
+    log(tr("当前 Slotbound.app：", "Current Slotbound.app: ") + kind_label(cur.kind) + (("  " + cur.err) if cur.err else ""))
+    log(tr("原版备份（%s）：%s", "Original backup (%s): %s") % (BACKUP_DIRNAME, kind_label(bak.kind)))
     if cur.kind == "modded":
         try:
             src = dict(cur.files)[TARGET]
             k = src.find(b'MOD_VERSION = "')
             if k >= 0:
-                log("已安装的 Mod 版本：" + src[k + 15 : src.index(b'"', k + 15)].decode())
+                log(tr("已安装的 Mod 版本：", "Installed mod version: ") + src[k + 15 : src.index(b'"', k + 15)].decode())
         except Exception:
             pass
-        log("配置文件：" + (paths["ini_path"] if os.path.isfile(paths["ini_path"]) else "尚未生成（将使用默认配置）"))
-        log("结论：Mod 已安装。")
+        log(
+            tr("配置文件：", "Config file: ")
+            + (paths["ini_path"] if os.path.isfile(paths["ini_path"]) else tr("尚未生成（将使用默认配置）", "not created yet (defaults will be used)"))
+        )
+        log(tr("结论：Mod 已安装。", "Status: Mod is installed."))
     elif cur.kind == "original":
-        log("结论：当前是原版，Mod 未安装。")
+        log(tr("结论：当前是原版，Mod 未安装。", "Status: Original game, mod not installed."))
     else:
-        log("结论：当前游戏包无法解密，可能是游戏版本更新或文件损坏。")
+        log(tr("结论：当前游戏包无法解密，可能是游戏版本更新或文件损坏。", "Status: Unable to decrypt game package (game updated or files corrupted)."))
     return cur.kind
 
 
@@ -721,28 +772,37 @@ def cmd_install(target=None, mod_path=None, dry_run=False, log=print):
     mod_src = open(mod_path or resource_path("SlotboundOddsMod.lua"), "rb").read()
     cur = BundlePair(paths["bin_path"], paths["pak_path"])
     bak = BundlePair(paths["bak_bin"], paths["bak_pak"])
-    log("游戏目录：" + paths["game_dir"])
-    log("当前 Slotbound.app：" + KIND_CN[cur.kind])
-    log("原版备份：" + KIND_CN[bak.kind])
+    log(tr("游戏目录：", "Game directory: ") + paths["game_dir"])
+    log(tr("当前 Slotbound.app：", "Current Slotbound.app: ") + kind_label(cur.kind))
+    log(tr("原版备份：", "Original backup: ") + kind_label(bak.kind))
 
     if cur.kind == "original":
         src = cur
         need_backup = not (bak.kind == "original" and bak.sha == cur.sha)
     elif bak.kind == "original":
         src, need_backup = bak, False
-        log("使用已校验的原版备份重新打包")
+        log(tr("使用已校验的原版备份重新打包", "Rebuilding from verified original backup"))
     elif cur.kind == "modded":
         raise PatchError(
-            "当前已安装 Mod，但缺少可用的原版备份。\n"
-            "请在 Steam 中右键《转运军团》→ 属性 → 已安装文件 → 验证游戏文件的完整性，然后重试。"
+            tr(
+                "当前已安装 Mod，但缺少可用的原版备份。\n"
+                "请在 Steam 中右键《转运军团》→ 属性 → 已安装文件 → 验证游戏文件的完整性，然后重试。",
+                "Mod is currently installed, but no valid original backup was found.\n"
+                "In Steam, right-click Slotbound -> Properties -> Installed Files -> Verify integrity of game files, then retry.",
+            )
         )
     else:
-        raise PatchError("无法解密当前 Slotbound.app：%s" % cur.err)
+        raise PatchError(tr("无法解密当前 Slotbound.app：%s", "Cannot decrypt current Slotbound.app: %s") % cur.err)
 
     new_macho, new_pak = build_patched_macos(src, mod_src, log=log)
 
     if dry_run:
-        log("【Dry-Run 演练模式】所有解包、打补丁、重打包与回读校验均已通过，未改动任何游戏文件。")
+        log(
+            tr(
+                "【Dry-Run 演练模式】所有解包、打补丁、重打包与回读校验均已通过，未改动任何游戏文件。",
+                "[Dry-Run] Unpack, patch, repack, and round-trip verification all passed. No game files were modified.",
+            )
+        )
         return
 
     bin_mode = stat.S_IMODE(os.stat(paths["bin_path"]).st_mode) | 0o111
@@ -751,7 +811,7 @@ def cmd_install(target=None, mod_path=None, dry_run=False, log=print):
     if need_backup:
         _write_atomic(src.macho, paths["bak_bin"], mode=bin_mode)
         _write_atomic(src.pak, paths["bak_pak"], mode=pak_mode)
-        log("已备份原版到：" + paths["bak_dir"])
+        log(tr("已备份原版到：", "Backed up original files to: ") + paths["bak_dir"])
 
     _write_atomic(new_macho, paths["bin_path"], mode=bin_mode)
     _write_atomic(new_pak, paths["pak_path"], mode=pak_mode)
@@ -761,45 +821,58 @@ def cmd_install(target=None, mod_path=None, dry_run=False, log=print):
         try:
             default_ini = open(resource_path("SlotboundOddsMod.ini"), "rb").read()
             _write_atomic(default_ini, paths["ini_path"])
-            log("已写入默认配置：" + paths["ini_path"])
+            log(tr("已写入默认配置：", "Wrote default config: ") + paths["ini_path"])
         except (PatchError, OSError):
-            log("（未写入默认 ini，不影响使用：可在游戏内概率面板调整并保存）")
+            log(tr("（未写入默认 ini，不影响使用：可在游戏内概率面板调整并保存）", "(Skipped default ini; you can configure and save in-game)"))
     else:
-        log("保留已有配置：" + paths["ini_path"])
+        log(tr("保留已有配置：", "Kept existing config: ") + paths["ini_path"])
 
-    log("安装完成！现在可以从 Steam 正常启动《转运军团》，点击右上角「概率设置」或按 F8 打开面板。")
+    log(
+        tr(
+            "安装完成！现在可以从 Steam 正常启动《转运军团》，点击右上角「概率设置」或按 F8 打开面板。",
+            "Installation complete! Launch Slotbound from Steam and click 'Odds Settings' (top-right) or press F8.",
+        )
+    )
 
 
 def cmd_restore(target=None, log=print):
     paths = resolve_paths(target)
     cur = BundlePair(paths["bin_path"], paths["pak_path"])
     bak = BundlePair(paths["bak_bin"], paths["bak_pak"])
-    log("当前 Slotbound.app：" + KIND_CN[cur.kind])
-    log("原版备份：" + KIND_CN[bak.kind])
+    log(tr("当前 Slotbound.app：", "Current Slotbound.app: ") + kind_label(cur.kind))
+    log(tr("原版备份：", "Original backup: ") + kind_label(bak.kind))
     if cur.kind == "original":
-        log("当前已经是原版，无需恢复。")
+        log(tr("当前已经是原版，无需恢复。", "Already original, nothing to restore."))
         return
     if bak.kind != "original":
         raise PatchError(
-            "找不到有效的原版备份。\n"
-            "请在 Steam 中右键《转运军团》→ 属性 → 已安装文件 → 验证游戏文件的完整性。"
+            tr(
+                "找不到有效的原版备份。\n"
+                "请在 Steam 中右键《转运军团》→ 属性 → 已安装文件 → 验证游戏文件的完整性。",
+                "No valid original backup found.\n"
+                "In Steam, right-click Slotbound -> Properties -> Installed Files -> Verify integrity of game files.",
+            )
         )
     bin_mode = stat.S_IMODE(os.stat(paths["bin_path"]).st_mode) | 0o111
     pak_mode = stat.S_IMODE(os.stat(paths["pak_path"]).st_mode)
     _write_atomic(bak.macho, paths["bin_path"], mode=bin_mode)
     _write_atomic(bak.pak, paths["pak_path"], mode=pak_mode)
     _resign_app(paths["app_path"], log=log)
-    log("已恢复原版 Slotbound.app（配置文件 SlotboundOddsMod.ini 与备份均已保留）。")
+    log(tr("已恢复原版 Slotbound.app（配置文件 SlotboundOddsMod.ini 与备份均已保留）。", "Restored original Slotbound.app (config and backup preserved)."))
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Slotbound 概率 Mod macOS 原生版安装器")
-    ap.add_argument("target", nargs="?", help="游戏目录或 Slotbound.app 路径（默认自动查找 Steam 库）")
-    ap.add_argument("--status", action="store_true", help="检查安装状态")
-    ap.add_argument("--restore", action="store_true", help="恢复原版")
-    ap.add_argument("--dry-run", action="store_true", help="完整演练解包/打补丁/重打包/校验，不修改游戏文件")
-    ap.add_argument("--mod", help="指定自定义 SlotboundOddsMod.lua 路径")
+    global _LANG_OVERRIDE
+    ap = argparse.ArgumentParser(description="Slotbound Odds Mod macOS Native Installer / 转运军团概率 Mod macOS 安装器")
+    ap.add_argument("target", nargs="?", help="Game directory or Slotbound.app path (auto-detected by default)")
+    ap.add_argument("--status", action="store_true", help="Check installation status")
+    ap.add_argument("--restore", action="store_true", help="Restore original files")
+    ap.add_argument("--dry-run", action="store_true", help="Run full unpack/patch/repack/verify without modifying files")
+    ap.add_argument("--mod", help="Custom SlotboundOddsMod.lua path")
+    ap.add_argument("--lang", choices=("zh", "en"), help="Force CLI language (zh or en)")
     a = ap.parse_args()
+    if a.lang:
+        _LANG_OVERRIDE = a.lang
     try:
         if a.status:
             cmd_status(a.target)
@@ -808,7 +881,7 @@ def main():
         else:
             cmd_install(a.target, mod_path=a.mod, dry_run=a.dry_run)
     except PatchError as e:
-        print("[失败] " + str(e), file=sys.stderr)
+        print(tr("[失败] ", "[Error] ") + str(e), file=sys.stderr)
         sys.exit(1)
 
 

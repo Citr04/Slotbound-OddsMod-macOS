@@ -16,12 +16,50 @@ local GRADES = { "normal", "advanced", "rare", "legendary", "prism" }
 local GRADE_CN = {
   normal = "普通", advanced = "高级", rare = "稀有", legendary = "传说", prism = "棱彩",
 }
+local GRADE_EN = {
+  normal = "Normal", advanced = "Advanced", rare = "Rare", legendary = "Legendary", prism = "Prism",
+}
 local STONE_CN = {
   OriginStone = "起源石", MileStone = "里程石", BlessingStone = "祝福石", BreezeStone = "微风石",
   TwinStone = "双子石", SpecialStone = "特殊石", RiftStone = "裂隙石", OmenStone = "占卜石",
   MasteryStone = "熟练石", GambitStone = "胜负石", ConstellationStone = "星群石",
   SanctumStone = "圣域石", ZenithStone = "巅峰石", EclipseStone = "日蚀石", GalaxyStone = "银河石",
 }
+local function stone_en_name(key)
+  if type(key) ~= "string" then return tostring(key) end
+  return (key:gsub("(%l)(%u)", "%1 %2"))
+end
+
+-- 语言检测：跟随游戏当前语言（中文显示中文，其它语言显示英文）
+local function detect_game_lang()
+  local s = rawget(_G, "settings")
+  if type(s) == "table" and type(s.language) == "string" and s.language ~= "" then
+    return s.language
+  end
+  for _, mod in ipairs({ package.loaded["src.data.language"], rawget(_G, "Language") }) do
+    if type(mod) == "table" then
+      if type(mod.getLanguage) == "function" then
+        local ok, v = pcall(mod.getLanguage)
+        if ok and type(v) == "string" and v ~= "" then return v end
+      end
+      for _, k in ipairs({ "language", "current", "currentLanguage", "lang" }) do
+        if type(mod[k]) == "string" and mod[k] ~= "" then return mod[k] end
+      end
+    end
+  end
+  local env = (os.getenv and (os.getenv("LC_ALL") or os.getenv("LANG"))) or ""
+  return env
+end
+
+local function is_zh()
+  local l = tostring(detect_game_lang() or ""):lower()
+  if l == "" then return true end
+  return l:find("zh", 1, true) ~= nil or l:find("chinese", 1, true) ~= nil or l == "cn"
+end
+
+local function tr(zh, en)
+  return is_zh() and zh or en
+end
 
 -- 职业符号（顺序与游戏内“符号”提示一致）
 local SYMBOLS = { "W", "A", "S", "H", "M", "D" }
@@ -1148,7 +1186,7 @@ local function current_target()
   local base = (ok and type(r) == "table") and M.normalized(r) or M.normalized(def.probs)
   local st = CFG.stone[def.key]
   if st == nil then st = CFG.stone_default end
-  return { keys = GRADES, base = base, st = st, title = (STONE_CN[def.key] or def.key), key = def.key, respect = CFG.respect_unlocks }
+  return { keys = GRADES, base = base, st = st, title = is_zh() and (STONE_CN[def.key] or def.key) or stone_en_name(def.key), key = def.key, respect = CFG.respect_unlocks }
 end
 
 local function row_state()
@@ -1256,7 +1294,10 @@ function M.draw_odds()
   UI.hint_rect = nil
   if not UI.open then
     if UI.hint_t > 0 then
-      local t = "概率 Mod v" .. MOD_VERSION .. "（作者 " .. MOD_AUTHOR .. "）已加载 · F8 稀有度/符号概率 · F7 功能面板"
+      local t = tr(
+        "概率 Mod v" .. MOD_VERSION .. "（作者 " .. MOD_AUTHOR .. "）已加载 · F8 稀有度/符号概率 · F7 功能面板",
+        "Odds Mod v" .. MOD_VERSION .. " (by " .. MOD_AUTHOR .. ") loaded · F8 Odds/Symbols · F7 Cheats"
+      )
       local tw = textw(t) + 12 * u
       local hx, hy, hw, hh = 6 * u, 6 * u, tw, L + 10 * u
       UI.hint_rect = { hx, hy, hw, hh }
@@ -1285,25 +1326,31 @@ function M.draw_odds()
   local y = py + pad
 
   -- 标题 + 总开关
-  text("稀有度 / 符号概率", x0, y, COL.gold)
-  text("by " .. MOD_AUTHOR, x0 + textw("稀有度 / 符号概率") + 6 * u, y, COL.dim)
+  local title_txt = tr("稀有度 / 符号概率", "Rarity / Symbol Odds")
+  text(title_txt, x0, y, COL.gold)
+  text("by " .. MOD_AUTHOR, x0 + textw(title_txt) + 6 * u, y, COL.dim)
   local tgw = 64 * u
-  button({ x1 - tgw, y - 2 * u, tgw, L + 4 * u }, CFG.enabled and "Mod：开" or "Mod：关", CFG.enabled and "on" or "red", hits, "toggle")
+  button({ x1 - tgw, y - 2 * u, tgw, L + 4 * u }, CFG.enabled and tr("Mod：开", "Mod: ON") or tr("Mod：关", "Mod: OFF"), CFG.enabled and "on" or "red", hits, "toggle")
   y = y + L + 4 * u
   sep(x0, y, x1 - x0); y = y + 2 * u + 4 * u
 
   -- 预设
-  text("预设", x0, y + 4 * u, COL.dim)
-  local lw = textw("预设") + 6 * u
+  local preset_lbl = tr("预设", "Preset")
+  text(preset_lbl, x0, y + 4 * u, COL.dim)
+  local lw = textw(preset_lbl) + 6 * u
   local gap = 3 * u
   local bw = (x1 - x0 - lw - gap * (#PRESETS - 1)) / #PRESETS
   for i, p in ipairs(PRESETS) do
-    button({ x0 + lw + (i - 1) * (bw + gap), y, bw, L + 8 * u }, p.cn, (CFG.preset == p.key) and "sel" or nil, hits, "preset", p.key)
+    button({ x0 + lw + (i - 1) * (bw + gap), y, bw, L + 8 * u }, is_zh() and p.cn or p.en, (CFG.preset == p.key) and "sel" or nil, hits, "preset", p.key)
   end
   y = y + L + 8 * u + 6 * u
 
   -- 页签
-  local tabs = { { "slot", "老虎机稀有度" }, { "stone", "命运石稀有度" }, { "symbols", "符号概率" } }
+  local tabs = {
+    { "slot", tr("老虎机稀有度", "Slot Rarity") },
+    { "stone", tr("命运石稀有度", "Fate Stones") },
+    { "symbols", tr("符号概率", "Symbols") },
+  }
   local tw2 = (x1 - x0 - 2 * gap) / 3
   for i, tb in ipairs(tabs) do
     button({ x0 + (i - 1) * (tw2 + gap), y, tw2, L + 8 * u }, tb[2], UI.tab == tb[1] and "sel" or nil, hits, "tab", tb[1])
@@ -1311,7 +1358,12 @@ function M.draw_odds()
   y = y + L + 8 * u + 8 * u
 
   if not rs then
-    text(UI.tab == "stone" and "命运石模块尚未加载（进入一次游戏后再试）" or "概率表尚未挂接", x0, y, { 1, 0.6, 0.5 })
+    text(
+      UI.tab == "stone"
+        and tr("命运石模块尚未加载（进入一次游戏后再试）", "Fate Stone module not loaded yet (enter a run first)")
+        or tr("概率表尚未挂接", "Probability table not hooked yet"),
+      x0, y, { 1, 0.6, 0.5 }
+    )
     return
   end
 
@@ -1320,12 +1372,15 @@ function M.draw_odds()
     button({ x0, y, ab, L + 6 * u }, "<", nil, hits, "prev")
     button({ x0 + 120 * u, y, ab, L + 6 * u }, ">", nil, hits, "next")
     text(rs.title, x0 + ab, y + 3 * u, COL.text, 120 * u - ab, "center")
-    text(CFG.stone[rs.key] ~= nil and "单独设置" or "使用默认设置", x0 + 140 * u, y + 3 * u, COL.dim)
+    text(CFG.stone[rs.key] ~= nil and tr("单独设置", "Custom") or tr("使用默认设置", "Using Default"), x0 + 140 * u, y + 3 * u, COL.dim)
     y = y + L + 10 * u
   end
 
   -- 滑条行
-  local labelW, trackW, valW, sb = 50 * u, 132 * u, 40 * u, 11 * u
+  local zh = is_zh()
+  local labelW = zh and (50 * u) or (60 * u)
+  local trackW = zh and (132 * u) or (122 * u)
+  local valW, sb = 40 * u, 11 * u
   local fb = {}
   for i, g in ipairs(rs.keys) do fb[i] = (rs.base[g] or 0) * 100 end
   for i, g in ipairs(rs.keys) do
@@ -1334,12 +1389,12 @@ function M.draw_odds()
     -- 名称
     if rs.keys == SYMBOLS then
       local iw = draw_icon(g, x0, ry)
-      text(SYMBOL_CN[g], x0 + iw, ry, en and SYMBOL_COLOR or COL.dim)
+      text(zh and SYMBOL_CN[g] or SYMBOL_EN[g], x0 + iw, ry, en and SYMBOL_COLOR or COL.dim)
     elseif g == "prism" and en then
-      rainbow_text(GRADE_CN[g], x0, ry)
+      rainbow_text(zh and GRADE_CN[g] or GRADE_EN[g], x0, ry)
     else
       local c = GRADE_COLORS[g]
-      text(GRADE_CN[g], x0, ry, en and c or COL.dim)
+      text(zh and GRADE_CN[g] or GRADE_EN[g], x0, ry, en and c or COL.dim)
     end
     -- 滑条
     local tx, th = x0 + labelW, 4 * u
@@ -1364,7 +1419,10 @@ function M.draw_odds()
     local pb = { mb[1] + sb + 2 * u, ry - 1 * u, sb, L + 2 * u }
     button(mb, "-", en and nil or "dis", hits, "minus", i)
     button(pb, "+", en and nil or "dis", hits, "plus", i)
-    text(en and ("原" .. upct(fb[i] / 100)) or (rs.keys == SYMBOLS and "已禁用" or "未解锁"), pb[1] + sb + 4 * u, ry, COL.dim)
+    text(
+      en and (tr("原", "Base ") .. upct(fb[i] / 100)) or (rs.keys == SYMBOLS and tr("已禁用", "Off") or tr("未解锁", "Locked")),
+      pb[1] + sb + 4 * u, ry, COL.dim
+    )
     UI.rows[i] = { bar = { tx - 2 * u, ry - 3 * u, trackW + 4 * u, L + 6 * u }, row = { x0, ry - 3 * u, x1 - x0, rowH }, enabled = en, tx = tx, tw = trackW }
     y = y + rowH
   end
@@ -1376,7 +1434,7 @@ function M.draw_odds()
     local jo = M.joker_override()
     local jv = (jo or 0) * 100
     local iw = draw_icon("Joker", x0, y)
-    text("小丑", x0 + iw, y, COL.text)
+    text(tr("小丑", "Joker"), x0 + iw, y, COL.text)
     local tx, th = x0 + labelW, 4 * u
     local ty = y + floor((L - th) / 2)
     G.setColor(COL.edge); G.rectangle("fill", tx - u, ty - u, trackW + 2 * u, th + 2 * u)
@@ -1386,12 +1444,12 @@ function M.draw_odds()
     G.setColor(COL.edge); G.rectangle("fill", kx - u, ty - 3 * u, 5 * u, th + 6 * u)
     G.setColor(COL.text); G.rectangle("fill", kx, ty - 2 * u, 3 * u, th + 4 * u)
     local vx = tx + trackW + 6 * u
-    text(jo and upct(jo) or "原版", vx, y, COL.text, valW, "right")
+    text(jo and upct(jo) or tr("原版", "Base"), vx, y, COL.text, valW, "right")
     local mb = { vx + valW + 4 * u, y - u, sb, L + 2 * u }
     local pb = { mb[1] + sb + 2 * u, y - u, sb, L + 2 * u }
     button(mb, "-", nil, hits, "jminus")
     button(pb, "+", nil, hits, "jplus")
-    text("上限 5%", pb[1] + sb + 4 * u, y, COL.dim)
+    text(tr("上限 5%", "Max 5%"), pb[1] + sb + 4 * u, y, COL.dim)
     UI.joker_row = { bar = { tx - 2 * u, y - 3 * u, trackW + 4 * u, L + 6 * u }, row = { x0, y - 3 * u, x1 - x0, rowH }, tx = tx, tw = trackW }
     y = y + rowH
   else
@@ -1402,12 +1460,17 @@ function M.draw_odds()
   y = y + 2 * u
   sep(x0, y, x1 - x0); y = y + 6 * u
   local half = (x1 - x0 - 4 * u) / 2
-  button({ x0, y, half, L + 8 * u }, "恢复原版（本页）", "red", hits, "reset")
-  button({ x0 + half + 4 * u, y, half, L + 8 * u }, "保存到配置文件", "on", hits, "save")
+  button({ x0, y, half, L + 8 * u }, tr("恢复原版（本页）", "Reset (Page)"), "red", hits, "reset")
+  button({ x0 + half + 4 * u, y, half, L + 8 * u }, tr("保存到配置文件", "Save to Config"), "on", hits, "save")
   y = y + L + 8 * u + 6 * u
-  text(UI.tab == "symbols" and "六种职业合计 100%；小丑先于职业判定，游戏上限 5%" or "合计始终 100%：拖动一个，其余按原比例增减", x0, y, COL.dim)
+  text(
+    UI.tab == "symbols"
+      and tr("六种职业合计 100%；小丑先于职业判定，游戏上限 5%", "6 classes sum to 100%; Joker rolls first (hard cap 5%)")
+      or tr("合计始终 100%：拖动一个，其余按原比例增减", "Always sums to 100%: others scale proportionally"),
+    x0, y, COL.dim
+  )
   y = y + L + 2 * u
-  if UI.msg then text(UI.msg, x0, y, COL.gold) else text("滚轮 / ± 调整 0.1%，按住 Shift 为 1%", x0, y, COL.dim) end
+  if UI.msg then text(UI.msg, x0, y, COL.gold) else text(tr("滚轮 / ± 调整 0.1%，按住 Shift 为 1%", "Wheel / ± step 0.1% (hold Shift for 1%)"), x0, y, COL.dim) end
 end
 
 ------------------------------------------------------------------------
@@ -1421,37 +1484,37 @@ local function in_run()
 end
 
 local VALUES = {
-  { key = "coins", cn = "金币", icon = "gold",
+  { key = "coins", cn = "金币", en = "Coins", icon = "gold",
     get = function() return tonumber(rawget(_G, "coins")) end,
     set = function(v) rawset(_G, "coins", v); rawset(_G, "displayCoins", v) end },
-  { key = "jungsu", cn = "蓝色精华", icon = "essence",
+  { key = "jungsu", cn = "蓝色精华", en = "Essence", icon = "essence",
     get = function() return tonumber(rawget(_G, "jungsu")) end,
     set = function(v)
       rawset(_G, "jungsu", v); rawset(_G, "displayJungsu", v)
       local u = gui(); if type(u) == "table" then u.jungsuBalance = v; u.jungsuBalanceTarget = v end
     end },
-  { key = "spins", cn = "剩余旋转", icon = nil,
+  { key = "spins", cn = "剩余旋转", en = "Spins", icon = nil,
     get = function() return tonumber(rawget(_G, "spinsLeft")) end,
     set = function(v) rawset(_G, "spinsLeft", v) end },
-  { key = "hearts", cn = "红心", icon = "hp",
+  { key = "hearts", cn = "红心", en = "Hearts", icon = "hp",
     get = function() local b = bf(); return type(b) == "table" and tonumber(b.baseHP) or nil end,
     set = function(v) local b = bf(); if type(b) == "table" then b.baseHP = v; b._prevBaseHP = v end end },
-  { key = "nudge", cn = "额外微调", icon = nil,
+  { key = "nudge", cn = "额外微调", en = "Extra Nudge", icon = nil,
     get = function() return CH.nudge_extra end,
     set = function(v) CH.nudge_extra = v end, nolock = true },
-  { key = "mult", cn = "伤害倍率", icon = "atk",
+  { key = "mult", cn = "伤害倍率", en = "Dmg Mult", icon = "atk",
     get = function() return CH.ally_mult end,
     set = function(v) CH.ally_mult = v end, nolock = true, decimal = true },
 }
 M.CH_VALUES = VALUES
 
 local TOGGLES = {
-  { key = "free_spin", cn = "免费旋转" },
-  { key = "free_reroll", cn = "免费重掷" },
-  { key = "inf_nudge", cn = "无限微调" },
-  { key = "joker_line", cn = "必出小丑连线" },
-  { key = "ally_god", cn = "小兵无限血量" },
-  { key = "one_hit", cn = "一击必杀" },
+  { key = "free_spin", cn = "免费旋转", en = "Free Spin" },
+  { key = "free_reroll", cn = "免费重掷", en = "Free Reroll" },
+  { key = "inf_nudge", cn = "无限微调", en = "Inf Nudge" },
+  { key = "joker_line", cn = "必出小丑连线", en = "Force Joker" },
+  { key = "ally_god", cn = "小兵无限血量", en = "Ally God" },
+  { key = "one_hit", cn = "一击必杀", en = "One-Hit KO" },
 }
 
 local function ch_msg(m) CH.msg = m; CH.msg_t = 4 end
@@ -1563,8 +1626,9 @@ function M.draw_cheat()
   local w, h = G.getDimensions()
   local hits = {}
   CH.hits = hits
+  local zh = is_zh()
   local pad = 8 * u
-  local pw = 230 * u
+  local pw = zh and (230 * u) or (252 * u)
   local rowH = L + 10 * u
   local ph = pad * 2 + L + 6 * u + (L + 6 * u) + 5 * rowH + 6 * u + (L + 6 * u) + rowH + 6 * u + math.ceil(#TOGGLES / 2) * (L + 10 * u) + 6 * u + 2 * L + 4 * u
   local px = floor(w - pw - 20 * u)
@@ -1573,24 +1637,27 @@ function M.draw_cheat()
   frame(px, py, pw, ph)
   local x0, x1 = px + pad, px + pw - pad
   local y = py + pad
-  text("功能面板", x0, y, COL.gold)
-  text("by " .. MOD_AUTHOR, x0 + textw("功能面板") + 6 * u, y, COL.dim)
-  text("F7 关闭", x0, y, COL.dim, x1 - x0, "right")
+  local chtitle = tr("功能面板", "Cheat Panel")
+  text(chtitle, x0, y, COL.gold)
+  text("by " .. MOD_AUTHOR, x0 + textw(chtitle) + 6 * u, y, COL.dim)
+  text(tr("F7 关闭", "F7 Close"), x0, y, COL.dim, x1 - x0, "right")
   y = y + L + 4 * u
   sep(x0, y, x1 - x0); y = y + 2 * u + 4 * u
   local running = in_run()
-  text(running and "玩家" or "玩家（进入一局后才能修改）", x0, y, running and COL.dim or { 1, 0.65, 0.5 })
+  text(running and tr("玩家", "Player") or tr("玩家（进入一局后才能修改）", "Player (enter a run to edit)"), x0, y, running and COL.dim or { 1, 0.65, 0.5 })
   y = y + L + 6 * u
-  local labelW, boxW, bw = 62 * u, 56 * u, 34 * u
+  local labelW = zh and (62 * u) or (74 * u)
+  local boxW = 56 * u
+  local bw = zh and (34 * u) or (40 * u)
   for i, f in ipairs(VALUES) do
     if f.key == "mult" then
       y = y + 2 * u
       sep(x0, y, x1 - x0); y = y + 4 * u
-      text("小兵", x0, y, COL.dim)
+      text(tr("小兵", "Allies"), x0, y, COL.dim)
       y = y + L + 6 * u
     end
     local iw = f.icon and draw_icon(f.icon, x0, y + 3 * u) or 0
-    text(f.cn, x0 + iw, y + 3 * u, COL.text)
+    text(zh and f.cn or f.en, x0 + iw, y + 3 * u, COL.text)
     local box = { x0 + labelW, y, boxW, L + 6 * u }
     local focused = CH.focus == i
     G.setColor(COL.edge); G.rectangle("fill", box[1], box[2], box[3], box[4])
@@ -1600,9 +1667,9 @@ function M.draw_cheat()
     local shown = focused and (CH.buf .. blink) or fmt_val(f.get(), f.decimal)
     text(shown, box[1] + 4 * u, box[2] + 3 * u, focused and COL.gold or COL.text)
     hits[#hits + 1] = { id = "box", r = box, extra = i }
-    button({ box[1] + boxW + 4 * u, y, bw, L + 6 * u }, "应用", nil, hits, "apply", i)
+    button({ box[1] + boxW + 4 * u, y, bw, L + 6 * u }, tr("应用", "Apply"), nil, hits, "apply", i)
     if not f.nolock then
-      button({ box[1] + boxW + 8 * u + bw, y, bw, L + 6 * u }, CH.lock[f.key] and "已锁" or "锁定", CH.lock[f.key] and "sel" or nil, hits, "lock", i)
+      button({ box[1] + boxW + 8 * u + bw, y, bw, L + 6 * u }, CH.lock[f.key] and tr("已锁", "Locked") or tr("锁定", "Lock"), CH.lock[f.key] and "sel" or nil, hits, "lock", i)
     end
     y = y + rowH
   end
@@ -1612,27 +1679,27 @@ function M.draw_cheat()
   for i, tg in ipairs(TOGGLES) do
     local col = (i - 1) % 2
     local r = { x0 + col * (tw + 4 * u), y, tw, L + 8 * u }
-    button(r, tg.cn .. (CH[tg.key] and "：开" or "：关"), CH[tg.key] and "on" or nil, hits, "toggle", tg.key)
+    button(r, (zh and tg.cn or tg.en) .. (CH[tg.key] and tr("：开", ": ON") or tr("：关", ": OFF")), CH[tg.key] and "on" or nil, hits, "toggle", tg.key)
     if col == 1 then y = y + L + 10 * u end
   end
   y = y + 4 * u
-  text("点击输入框→输入数字→回车", x0, y, COL.dim)
+  text(tr("点击输入框→输入数字→回车", "Click box -> type number -> Enter"), x0, y, COL.dim)
   y = y + L + 2 * u
-  if CH.msg then text(CH.msg, x0, y, COL.gold) else text("锁定：数值一直保持不变", x0, y, COL.dim) end
+  if CH.msg then text(CH.msg, x0, y, COL.gold) else text(tr("锁定：数值一直保持不变", "Lock: keeps value constant"), x0, y, COL.dim) end
 end
 
 local function apply_field(i)
   local f = VALUES[i]
   local n = tonumber(CH.buf)
-  if not n or n ~= n or n == math.huge then ch_msg("请输入数字"); return end
-  if n < 0 then ch_msg("不能为负数"); return end
+  if not n or n ~= n or n == math.huge then ch_msg(tr("请输入数字", "Enter a valid number")); return end
+  if n < 0 then ch_msg(tr("不能为负数", "Cannot be negative")); return end
   if not f.decimal then n = math.floor(n + 0.5) end
   if n > 1e9 then n = 1e9 end
-  if not f.nolock and not in_run() then ch_msg("请先进入一局"); return end
+  if not f.nolock and not in_run() then ch_msg(tr("请先进入一局", "Enter a run first")); return end
   f.set(n)
   if CH.lock[f.key] then CH.lockval[f.key] = n end
   info("功能面板：" .. f.cn .. " = " .. fmt_val(n, f.decimal))
-  ch_msg(f.cn .. " 已设为 " .. fmt_val(n, f.decimal))
+  ch_msg(tr(f.cn .. " 已设为 " .. fmt_val(n, f.decimal), f.en .. " set to " .. fmt_val(n, f.decimal)))
   CH.focus = nil; CH.buf = ""
 end
 
@@ -1660,12 +1727,12 @@ function M.ch_mousepressed(x, y, b)
   elseif hh.id == "lock" then
     local f = VALUES[i]
     if CH.lock[f.key] then
-      CH.lock[f.key] = false; ch_msg(f.cn .. " 已解锁")
+      CH.lock[f.key] = false; ch_msg(tr(f.cn .. " 已解锁", f.en .. " unlocked"))
     else
       local v = f.get()
-      if v == nil then ch_msg("请先进入一局"); return true end
+      if v == nil then ch_msg(tr("请先进入一局", "Enter a run first")); return true end
       CH.lock[f.key] = true; CH.lockval[f.key] = v
-      ch_msg(f.cn .. " 已锁定为 " .. fmt_val(v))
+      ch_msg(tr(f.cn .. " 已锁定为 " .. fmt_val(v), f.en .. " locked at " .. fmt_val(v)))
     end
   elseif hh.id == "toggle" then
     local key = i
@@ -1675,10 +1742,10 @@ function M.ch_mousepressed(x, y, b)
       if c >= 1 then rawset(_G, "freeSpinCredits", c - 1) end
       CH.added_credit = false
     end
-    local cn = key
-    for _, tg in ipairs(TOGGLES) do if tg.key == key then cn = tg.cn end end
+    local cn, en = key, key
+    for _, tg in ipairs(TOGGLES) do if tg.key == key then cn, en = tg.cn, tg.en end end
     info("功能面板：" .. cn .. " = " .. tostring(CH[key]))
-    ch_msg(cn .. (CH[key] and "：开" or "：关"))
+    ch_msg(tr(cn .. (CH[key] and "：开" or "：关"), en .. (CH[key] and ": ON" or ": OFF")))
   end
   return true
 end
@@ -1750,22 +1817,22 @@ function M.ui_mousepressed(x, y, b)
     if id == "toggle" then
       CFG.enabled = not CFG.enabled
       if M.slot_invalidate then M.slot_invalidate() end
-      set_msg(CFG.enabled and "Mod 已开启" or "Mod 已关闭：全部使用原版概率")
+      set_msg(CFG.enabled and tr("Mod 已开启", "Mod enabled") or tr("Mod 已关闭：全部使用原版概率", "Mod disabled: using vanilla odds"))
     elseif id == "preset" then
       local ok, p = M.apply_preset(ex)
       if ok then
         CFG.enabled = true
         info("面板选择预设：" .. p.cn)
-        set_msg("已应用预设：" .. p.cn .. "（老虎机与命运石，未保存）")
+        set_msg(tr("已应用预设：" .. p.cn .. "（老虎机与命运石，未保存）", "Applied preset: " .. p.en .. " (unsaved)"))
       end
     elseif id == "tab" then UI.tab = ex
     elseif id == "prev" then UI.stone_idx = UI.stone_idx - 1
     elseif id == "next" then UI.stone_idx = UI.stone_idx + 1
     elseif id == "reset" then
-      reset_current(row_state()); set_msg("本页已恢复原版（未保存）")
+      reset_current(row_state()); set_msg(tr("本页已恢复原版（未保存）", "Page reset to vanilla (unsaved)"))
     elseif id == "save" then
       local ok, e = M.save_config()
-      set_msg(ok and ("已保存到 " .. CONFIG_NAME) or ("保存失败：" .. tostring(e)))
+      set_msg(ok and tr("已保存到 " .. CONFIG_NAME, "Saved to " .. CONFIG_NAME) or tr("保存失败：" .. tostring(e), "Save failed: " .. tostring(e)))
     elseif id == "minus" or id == "plus" then
       local rs = row_state()
       if rs and rs.enabled[ex] then set_row(ex, rs.cur[ex] + (id == "plus" and step or -step)) end
@@ -1879,7 +1946,7 @@ function M.draw_ui()
   G.setLineStyle("rough")
   local ok1, e1 = pcall(M.draw_odds)
   local u = U()
-  local label = UI.open and "收起设置" or "概率设置"
+  local label = UI.open and tr("收起设置", "Hide Settings") or tr("概率设置", "Odds Settings")
   local bw, bh = textw(label) + 14 * u, line_h() + 8 * u
   local bx, by = G.getWidth() - bw - 6 * u, 6 * u
   UI.launcher = {bx, by, bw, bh}

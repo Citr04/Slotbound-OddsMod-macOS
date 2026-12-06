@@ -37,7 +37,7 @@ python3 slotbound_odds_patcher_mac.py --restore  # 恢复原版
 
 - **实测环境**：macOS（Apple Silicon）、Steam 原生版 `Slotbound v1.0.4`。
 - **macOS 原生打包**：解析 Universal Mach-O（`x86_64` + `arm64`）与 `SBMAC006` / `SBIDX006` 格式，同步更新双架构 `pinned_idx_hash`，原版备份存于 `Slotbound.app` 外部（`.SlotboundOddsMod-backup/`），并仅对顶层 `Slotbound.app` 执行 ad-hoc 重签名（不使用 `--deep`，不改动 `Contents/Frameworks/`）。
-- **Mod 本体适配**：补充 macOS `_NSGetExecutablePath` 目录定位（`.ini` / `.log` 位于 `Slotbound.app` 同级目录）、macOS 系统 CJK 字体回退，并修复未展开面板时右上角按钮及左上角启动提示条遮挡游戏自绘指针的问题。
+- **Mod 本体适配**：支持中英文自动切换（游戏内面板与按钮跟随游戏语言，终端菜单与 CLI 跟随系统语言，也可用 `--lang zh|en` 指定）；补充 macOS `_NSGetExecutablePath` 目录定位（`.ini` / `.log` 位于 `Slotbound.app` 同级目录）、macOS 系统 CJK 字体回退，并修复未展开面板时右上角按钮及左上角启动提示条遮挡游戏自绘指针的问题。
 
 ### 文件说明
 
@@ -69,7 +69,7 @@ Community **macOS native** adaptation for the Steam macOS version of **Slotbound
 
 1. **Quit** Slotbound completely.
 2. Download this repository, double-click `安装或管理Mod.command`, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`).
-3. Launch Slotbound from Steam as usual, then click the top-right **「概率设置」** button (or press `F8` / `F7`) to adjust odds and save.
+3. Launch Slotbound from Steam as usual, then click the top-right **Odds Settings** button (or press `F8` / `F7`) to adjust odds and save.
 
 - **Restore original**: Quit the game and run the script with option **`4`**, or in Steam right-click Slotbound → Properties → Installed Files → **Verify integrity of game files**.
 - **After game updates**: Steam updates overwrite patched files automatically. If a new version changes the package layout, the patcher aborts during verification without modifying game files.
@@ -85,13 +85,14 @@ python3 slotbound_odds_patcher_mac.py --status   # Check current status (read-on
 python3 slotbound_odds_patcher_mac.py --dry-run  # Full unpack/patch/repack/verify without touching game files
 python3 slotbound_odds_patcher_mac.py            # Install / update mod
 python3 slotbound_odds_patcher_mac.py --restore  # Restore original files
+# Optional: append --lang en or --lang zh to force CLI language
 ```
 
 ### Technical Notes
 
 - **Verified on**: macOS (Apple Silicon), Steam native `Slotbound v1.0.4`.
 - **macOS Native Patcher**: Parses the Universal Mach-O binary (`x86_64` + `arm64`) and `SBMAC006` / `SBIDX006` archive format, updates the pinned index SHA-256 (`pinned_idx_hash`) in both architecture slices, stores original backups outside `Slotbound.app` (`.SlotboundOddsMod-backup/`), and performs top-level ad-hoc re-signing (`codesign --force --sign -`, without `--deep`) so `Contents/Frameworks/` runtime integrity checks remain intact.
-- **Mod Runtime Fixes**: Adds macOS `_NSGetExecutablePath` base-directory resolution (keeps `.ini` and `.log` next to `Slotbound.app`), macOS system CJK font fallbacks, and fixes cursor z-order overlap when hovering over the top-right toggle button or startup toast banner while panels are closed.
+- **Mod Runtime Fixes**: Auto-switches between English and Chinese (in-game panels & button follow the game's UI language; Terminal menu & CLI follow macOS system locale, overridable via `--lang en|zh`); adds macOS `_NSGetExecutablePath` base-directory resolution (keeps `.ini` and `.log` next to `Slotbound.app`), macOS system CJK font fallbacks, and fixes cursor z-order overlap when hovering over the top-right toggle button or startup toast banner while panels are closed.
 
 ### Files
 
