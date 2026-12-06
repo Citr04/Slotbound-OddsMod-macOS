@@ -14,7 +14,9 @@
 ### 快速使用
 
 1. **完全退出**《转运军团》。
-2. 下载本仓库后，双击 `SlotboundMod_Install.command`，输入 **`1`** 回车完成安装（会自动备份原版并重签名）。
+2. 下载本仓库后，按你的电脑环境任选一个入口双击，输入 **`1`** 回车完成安装（会自动备份原版并重签名）：
+   - **无 Python 环境的普通用户（Apple Silicon Mac 推荐）**：双击 **`SlotboundMod_Install_Standalone`**（免 Python 独立执行包；首次运行若提示“无法验证开发者”，请到「系统设置 → 隐私与安全性」点击 **仍要打开** 放行一次）。
+   - **已安装 Python 环境的用户（或 Intel Mac）**：双击 **`SlotboundMod_Install.command`**。
 3. 从 Steam 正常启动游戏，点击右上角 **「概率设置」**（或按 `F8` / `F7`）调整概率并保存。
 
 - **恢复原版**：关闭游戏后重新运行脚本选 **`4`**，或在 Steam 右键游戏 → 属性 → 已安装文件 → **验证游戏文件的完整性**。
@@ -43,7 +45,8 @@ python3 slotbound_odds_patcher_mac.py --restore  # 恢复原版
 
 | 文件 | 说明 |
 | --- | --- |
-| `SlotboundMod_Install.command` | 双击启动的交互式终端菜单 |
+| `SlotboundMod_Install_Standalone` | **免 Python 独立执行包**（Apple Silicon `arm64`，无开发环境用户双击即用） |
+| `SlotboundMod_Install.command` | 交互式终端菜单（给已有 Python 环境用户或 Intel Mac 使用） |
 | `slotbound_odds_patcher_mac.py` | macOS 原生版打包、安装、校验与恢复脚本 |
 | `SlotboundOddsMod.lua` | 鼠标面板版 Mod 本体（含 macOS 适配与指针图层修复） |
 | `SlotboundOddsMod.ini` | 默认配置（首次安装沿用原版概率） |
@@ -68,7 +71,9 @@ Community **macOS native** adaptation for the Steam macOS version of **Slotbound
 ### Quick Start
 
 1. **Quit** Slotbound completely.
-2. Download this repository, double-click `SlotboundMod_Install.command`, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`).
+2. Download this repository, double-click the launcher matching your setup, and enter **`1`** to install (automatically backs up original files and re-signs `Slotbound.app`):
+   - **No Python installed (recommended for Apple Silicon Mac)**: Double-click **`SlotboundMod_Install_Standalone`** (standalone binary, no Python needed; if macOS Gatekeeper warns about an unverified developer on first launch, allow it once in **System Settings → Privacy & Security → Open Anyway**).
+   - **Python already installed (or Intel Mac)**: Double-click **`SlotboundMod_Install.command`**.
 3. Launch Slotbound from Steam as usual, then click the top-right **Odds Settings** button (or press `F8` / `F7`) to adjust odds and save.
 
 - **Restore original**: Quit the game and run the script with option **`4`**, or in Steam right-click Slotbound → Properties → Installed Files → **Verify integrity of game files**.
@@ -98,7 +103,8 @@ python3 slotbound_odds_patcher_mac.py --restore  # Restore original files
 
 | File | Purpose |
 | --- | --- |
-| `SlotboundMod_Install.command` | Double-clickable macOS Terminal menu |
+| `SlotboundMod_Install_Standalone` | **Standalone executable (no Python required)** for Apple Silicon (`arm64`) Macs |
+| `SlotboundMod_Install.command` | Double-clickable Terminal menu (for users with Python or Intel Macs) |
 | `slotbound_odds_patcher_mac.py` | macOS native unpacker, patcher, verifier, and restore CLI |
 | `SlotboundOddsMod.lua` | Mouse-panel mod script with macOS & cursor-layering fixes |
 | `SlotboundOddsMod.ini` | Default config (vanilla odds by default) |

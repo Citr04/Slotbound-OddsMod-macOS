@@ -543,11 +543,17 @@ def patch_files(files, mod_src: bytes):
 
 # ---------------------------------------------------------------- 路径、状态、签名与原子写入
 def resource_path(name: str) -> str:
-    here = os.path.dirname(os.path.abspath(__file__))
-    q = os.path.join(here, name)
-    if os.path.isfile(q):
-        return q
-    raise PatchError("找不到同目录资源文件：%s" % name)
+    cands = []
+    if getattr(sys, "frozen", False):
+        cands.append(os.path.dirname(os.path.abspath(sys.executable)))
+        if getattr(sys, "_MEIPASS", None):
+            cands.append(sys._MEIPASS)
+    cands.append(os.path.dirname(os.path.abspath(__file__)))
+    for d in cands:
+        q = os.path.join(d, name)
+        if os.path.isfile(q):
+            return q
+    raise PatchError(tr("找不到资源文件：%s", "Resource file not found: %s") % name)
 
 
 def resolve_paths(target: str | None):
@@ -861,6 +867,42 @@ def cmd_restore(target=None, log=print):
     log(tr("已恢复原版 Slotbound.app（配置文件 SlotboundOddsMod.ini 与备份均已保留）。", "Restored original Slotbound.app (config and backup preserved)."))
 
 
+def run_interactive_menu(target=None, mod_path=None):
+    print("==========================================")
+    print(tr(" 转运军团 (Slotbound) 概率 Mod · macOS 原生版", " Slotbound Odds Mod · macOS Native"))
+    print("==========================================")
+    print(tr("1) 安装 / 更新 Mod", "1) Install / Update Mod"))
+    print(tr("2) 检查安装状态", "2) Check Status"))
+    print(tr("3) 仅演练校验 (Dry-Run，不改动游戏文件)", "3) Dry-Run Verify (no game files modified)"))
+    print(tr("4) 恢复原版", "4) Restore Original"))
+    print(tr("0) 退出", "0) Exit"))
+    print("")
+    try:
+        choice = input(tr("请输入选项 [1/2/3/4/0]: ", "Enter choice [1/2/3/4/0]: ")).strip()
+    except EOFError:
+        return
+    try:
+        if choice == "1":
+            cmd_install(target, mod_path=mod_path, dry_run=False)
+        elif choice == "2":
+            cmd_status(target)
+        elif choice == "3":
+            cmd_install(target, mod_path=mod_path, dry_run=True)
+        elif choice == "4":
+            cmd_restore(target)
+        elif choice == "0":
+            return
+        else:
+            print(tr("无效选项", "Invalid choice"))
+    except PatchError as e:
+        print(tr("[失败] ", "[Error] ") + str(e), file=sys.stderr)
+    print("")
+    try:
+        input(tr("按回车键关闭窗口...", "Press Enter to close..."))
+    except EOFError:
+        pass
+
+
 def main():
     global _LANG_OVERRIDE
     ap = argparse.ArgumentParser(description="Slotbound Odds Mod macOS Native Installer / 转运军团概率 Mod macOS 安装器")
@@ -868,11 +910,15 @@ def main():
     ap.add_argument("--status", action="store_true", help="Check installation status")
     ap.add_argument("--restore", action="store_true", help="Restore original files")
     ap.add_argument("--dry-run", action="store_true", help="Run full unpack/patch/repack/verify without modifying files")
+    ap.add_argument("--menu", action="store_true", help="Open interactive terminal menu")
     ap.add_argument("--mod", help="Custom SlotboundOddsMod.lua path")
     ap.add_argument("--lang", choices=("zh", "en"), help="Force CLI language (zh or en)")
     a = ap.parse_args()
     if a.lang:
         _LANG_OVERRIDE = a.lang
+    if a.menu or (getattr(sys, "frozen", False) and len(sys.argv) == 1):
+        run_interactive_menu(a.target, mod_path=a.mod)
+        return
     try:
         if a.status:
             cmd_status(a.target)
